@@ -1,0 +1,139 @@
+// backend/src/prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              Int      @id @default(autoincrement())
+  name            String
+  email           String   @unique
+  passwordHash    String
+  nativeLanguage  String   @default("")
+  knowsEnglish    String   @default("") // YES | NO | A_LITTLE
+  educationType   String   @default("") // SCHOOL | COLLEGE
+  standard        Int?
+  collegeYear     Int?
+  department      String?
+  createdAt       DateTime @default(now())
+
+  progress        UserProgress[]
+  friendsSent     Friend[]        @relation("FriendRequester")
+  friendsReceived Friend[]        @relation("FriendReceiver")
+  groupsCreated   StudyGroup[]    @relation("GroupCreator")
+  groupMemberships GroupMember[]
+  groupMessages   GroupMessage[]
+}
+
+model Language {
+  id   Int    @id @default(autoincrement())
+  code String @unique // "ta", "hi", "fr"
+  name String // "Tamil", "Hindi", "French"
+}
+
+model Book {
+  id            Int      @id @default(autoincrement())
+  title         String
+  subject       String
+  educationType String   // SCHOOL | COLLEGE
+  standard      Int?
+  collegeYear   Int?
+  department    String?
+  fileUrl       String
+  rawText       String?  @db.Text
+  language      String   @default("en")
+
+  translations  BookTranslation[]
+  progress      UserProgress[]
+}
+
+model BookTranslation {
+  id                Int      @id @default(autoincrement())
+  bookId            Int
+  book              Book     @relation(fields: [bookId], references: [id])
+  targetLanguage    String
+  translatedContent String   @db.Text
+  createdAt         DateTime @default(now())
+
+  @@unique([bookId, targetLanguage])
+}
+
+model EnglishCourse {
+  id         Int      @id @default(autoincrement())
+  level      String   // BEGINNER | ELEMENTARY | INTERMEDIATE
+  title      String
+  orderIndex Int      @default(0)
+
+  lessons    Lesson[]
+}
+
+model Lesson {
+  id           Int           @id @default(autoincrement())
+  courseId     Int
+  course       EnglishCourse @relation(fields: [courseId], references: [id])
+  title        String
+  contentJson  Json
+  orderIndex   Int           @default(0)
+
+  progress     UserProgress[]
+}
+
+model UserProgress {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  lessonId  Int?
+  lesson    Lesson?  @relation(fields: [lessonId], references: [id])
+  bookId    Int?
+  book      Book?    @relation(fields: [bookId], references: [id])
+  status    String   @default("NOT_STARTED") // NOT_STARTED | IN_PROGRESS | COMPLETED
+  score     Int?
+  updatedAt DateTime @updatedAt
+}
+
+model Friend {
+  id         Int    @id @default(autoincrement())
+  userId     Int
+  user       User   @relation("FriendRequester", fields: [userId], references: [id])
+  friendId   Int
+  friend     User   @relation("FriendReceiver", fields: [friendId], references: [id])
+  status     String @default("PENDING") // PENDING | ACCEPTED
+
+  @@unique([userId, friendId])
+}
+
+model StudyGroup {
+  id        Int      @id @default(autoincrement())
+  name      String
+  subject   String
+  createdBy Int
+  creator   User     @relation("GroupCreator", fields: [createdBy], references: [id])
+
+  members   GroupMember[]
+  messages  GroupMessage[]
+}
+
+model GroupMember {
+  id      Int        @id @default(autoincrement())
+  groupId Int
+  group   StudyGroup @relation(fields: [groupId], references: [id])
+  userId  Int
+  user    User       @relation(fields: [userId], references: [id])
+
+  @@unique([groupId, userId])
+}
+
+model GroupMessage {
+  id        Int        @id @default(autoincrement())
+  groupId   Int
+  group     StudyGroup @relation(fields: [groupId], references: [id])
+  userId    Int
+  user      User       @relation(fields: [userId], references: [id])
+  content   String
+  createdAt DateTime   @default(now())
+}
